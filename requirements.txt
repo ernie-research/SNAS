@@ -1,0 +1,6 @@
+torch>=2.1
+transformers>=4.57,<5.4
+accelerate
+numpy
+scipy
+packaging

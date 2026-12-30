@@ -1,0 +1,40 @@
+cff-version: 1.2.0
+message: "If you use SNAS, please cite the paper below."
+type: software
+title: "SNAS"
+authors:
+  - name: "ERNIE Team, Baidu Inc."
+license: Apache-2.0
+url: "https://ernie-research.github.io/SNAS/"
+repository-code: "https://github.com/ernie-research/SNAS"
+preferred-citation:
+  type: generic
+  status: preprint
+  title: "Calibrating Long-Range Attention with Semantic Needles for Long-Context Pretraining Data Selection"
+  authors:
+    - family-names: Feng
+      given-names: Junhao
+    - family-names: Ma
+      given-names: Pengtao
+    - family-names: Zhang
+      given-names: Suyu
+    - family-names: Yu
+      given-names: Jinlin
+    - family-names: Hu
+      given-names: Yakun
+    - family-names: Zhang
+      given-names: Wanru
+    - family-names: Li
+      given-names: Runlong
+    - family-names: Liu
+      given-names: Yi
+    - family-names: Yin
+      given-names: Weichong
+    - family-names: Yu
+      given-names: Dianhai
+  year: 2026
+  url: "https://arxiv.org/abs/2612.45860"
+  identifiers:
+    - type: other
+      value: "arXiv:2612.45860"
+      description: "arXiv [cs.CL]"

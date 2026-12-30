@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SNAS · Semantic-Needle-guided Attention-based Data Selection</title>
+<link rel="canonical" href="https://ernie-research.github.io/SNAS/">
+<meta name="description" content="SNAS selects long-context pretraining data with one forward pass per document. It mines semantic needles on a small calibration corpus, calibrates model-specific attention heads, and scores each document by distant attention and retrieved content.">
+<meta property="og:title" content="SNAS: Semantic-Needle-guided Attention-based Data Selection">
+<meta property="og:url" content="https://ernie-research.github.io/SNAS/">
+<meta property="og:description" content="Prediction contrast on a small calibration set, turned into a one-pass attention scorer for billion-token corpora.">
+<meta property="og:image" content="https://ernie-research.github.io/SNAS/assets/figures/overview.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#FAFAF8">
+<link rel="icon" type="image/png" sizes="96x96" href="assets/logos/snas.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="assets/css/style.css">
+<script>if ('IntersectionObserver' in window) document.documentElement.classList.add('js');</script>
+</head>
+<body>
+<a class="skip-link" href="#overview">Skip to content</a>
+
+<nav class="nav" aria-label="Primary">
+  <div class="nav-inner">
+    <a class="nav-brand" href="#top" aria-label="SNAS home">
+      <img src="assets/logos/snas.png" width="24" height="24" alt="">
+      <span>SNAS</span>
+    </a>
+    <span class="nav-venue caption-4"><span class="dot" aria-hidden="true"></span>ICLR 2027</span>
+    <div class="nav-links" id="nav-links">
+      <a href="#overview" data-nav>Overview</a>
+      <a href="#method" data-nav>Method</a>
+      <a href="#examples" data-nav>Examples</a>
+      <a href="#results" data-nav>Results</a>
+      <a href="#quickstart" data-nav>Quick start</a>
+      <a href="#citation" data-nav>Citation</a>
+    </div>
+    <div class="nav-actions">
+      <a class="icon-btn" href="https://github.com/ernie-research/SNAS" aria-label="Code on GitHub" title="Code on GitHub">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-4 1.5-4-2.5-6-3m12 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3-.3 6.2-1.5 6.2-6.8a5.3 5.3 0 0 0-1.4-3.7 4.9 4.9 0 0 0-.1-3.7s-1.2-.4-3.8 1.4a13.2 13.2 0 0 0-7 0C5.4 1.2 4.2 1.6 4.2 1.6a4.9 4.9 0 0 0-.1 3.7A5.3 5.3 0 0 0 2.7 9c0 5.3 3.2 6.5 6.2 6.8a3.4 3.4 0 0 0-.9 2.6V22"/></svg>
+      </a>
+      <button class="icon-btn theme-toggle" id="theme-toggle" type="button" aria-label="Switch theme" title="Switch theme">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4l1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4m11.4-11.4l1.4-1.4"/></svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+      <button class="icon-btn menu-toggle" id="menu-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">
+        <span class="menu-lines" aria-hidden="true"><span></span><span></span><span></span></span>
+      </button>
+    </div>
+  </div>
+</nav>
+
+<div class="mobile-menu" id="mobile-menu" hidden>
+  <div class="mobile-menu-inner">
+    <a href="#overview" data-mobile-link>Overview</a>
+    <a href="#method" data-mobile-link>Method</a>
+    <a href="#examples" data-mobile-link>Examples</a>
+    <a href="#results" data-mobile-link>Results</a>
+    <a href="#quickstart" data-mobile-link>Quick start</a>
+    <a href="#citation" data-mobile-link>Citation</a>
+  </div>
+</div>
+
+<header class="hero" id="top">
+  <img class="hero-watermark" src="assets/logos/snas-watermark.png" width="900" height="900" alt="" aria-hidden="true">
+  <div class="container">
+    <div class="brand-wrap">
+      <div class="brand-row">
+        <img src="assets/logos/snas.png" width="32" height="32" alt="SNAS">
+        <span class="brand-snas heading-5" aria-hidden="true">SNAS</span>
+        <span class="brand-sep" aria-hidden="true"></span>
+        <img src="assets/logos/baidu.svg" width="680" height="220" alt="Baidu">
+        <span class="brand-sep" aria-hidden="true"></span>
+        <img src="assets/logos/ernie.svg" width="99" height="32" alt="ERNIE">
+      </div>
+    </div>
+    <h1 class="heading-3 hero-title">Calibrating Long-Range Attention with Semantic Needles <br>for Long-Context Pretraining Data&nbsp;Selection</h1>
+
+    <div class="authors body-2">
+      <p class="author-line"><span>Junhao Feng<sup>*</sup></span><span>Pengtao Ma<sup>*</sup></span><span>Suyu Zhang</span><span>Jinlin Yu<sup>§</sup></span><span>Yakun Hu</span><span>Wanru Zhang</span></p>
+      <p class="author-line"><span>Runlong Li</span><span>Yi Liu<sup>†</sup></span><span>Weichong Yin</span><span>Dianhai Yu</span></p>
+    </div>
+    <div class="meta">
+      <p class="meta-line"><span class="body-5">ERNIE Team, Baidu Inc.</span><span class="sep" aria-hidden="true">·</span><span class="email caption-5">{fengjunhao, mapengtao, yujinlin, liuyi22}@baidu.com</span></p>
+      <p class="meta-line marks caption-5"><span><sup>*</sup>Equal contribution</span><span class="sep" aria-hidden="true">·</span><span><sup>§</sup>Project Lead</span><span class="sep" aria-hidden="true">·</span><span><sup>†</sup>Corresponding author</span></p>
+    </div>
+
+    <div class="cta-row">
+      <a class="btn btn-primary button-md" href="https://github.com/ernie-research/SNAS">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-4 1.5-4-2.5-6-3m12 6v-3.9a3.4 3.4 0 0 0-.9-2.6c3-.3 6.2-1.5 6.2-6.8a5.3 5.3 0 0 0-1.4-3.7 4.9 4.9 0 0 0-.1-3.7s-1.2-.4-3.8 1.4a13.2 13.2 0 0 0-7 0C5.4 1.2 4.2 1.6 4.2 1.6a4.9 4.9 0 0 0-.1 3.7A5.3 5.3 0 0 0 2.7 9c0 5.3 3.2 6.5 6.2 6.8a3.4 3.4 0 0 0-.9 2.6V22"/></svg>
+        Code
+      </a>
+      <a class="btn button-md" href="https://arxiv.org/abs/2612.45860" aria-label="Read the paper on arXiv: 2612.45860">arXiv</a>
+      <a class="btn button-md" href="#citation">BibTeX</a>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="section" id="overview">
+    <div class="container">
+      <div class="section-head section-head-center reveal">
+        <p class="eyebrow caption-3">Overview</p>
+        <h2 class="heading-4">Selecting long documents that truly depend on distant context</h2>
+      </div>
+
+      <div class="brief-grid">
+        <div class="card brief reveal">
+          <p class="eyebrow caption-3">Problem</p>
+          <h3 class="title-1">Long is not the same as long range</h3>
+          <p class="body-6">Prediction-based selectors measure what distant context adds, but cost a lot per document. Attention-based selectors are cheap, yet average over heads without knowing which ones read useful distant evidence.</p>
+        </div>
+        <div class="card brief reveal">
+          <p class="eyebrow caption-3">Idea</p>
+          <h3 class="title-1">Calibrate heads on semantic needles</h3>
+          <p class="body-6">On a small calibration corpus, find natural target tokens whose loss drops only when distant evidence becomes visible. Keep the attention heads that concentrate on that evidence.</p>
+        </div>
+        <div class="card brief reveal">
+          <p class="eyebrow caption-3">Result</p>
+          <h3 class="title-1">Better data at a lower scoring cost</h3>
+          <p class="body-6">Each document is scored in one forward pass. Across two scoring models and three domains, SNAS matches or exceeds the strongest baseline in all six settings.</p>
+        </div>
+      </div>
+
+      <div class="stats stats-overview">
+        <div class="card stat reveal">
+          <p class="stat-num heading-3">1.8×</p>
+          <p class="body-5">scoring throughput over LongFilter on Common Crawl with the Llama-3.1-8B scorer</p>
+        </div>
+        <div class="card stat reveal">
+          <p class="stat-num heading-3">44%</p>
+          <p class="body-5">fewer GPU hours than LongFilter: 194.2 against 348.1 GPU hours, excluding calibration</p>
+        </div>
+        <div class="card stat reveal">
+          <p class="stat-num heading-3">30</p>
+          <p class="body-5">calibrated heads out of 1,024 in Llama-3.1-8B, 2.9% of all heads</p>
+        </div>
+      </div>
+
+      <details class="card abstract-more reveal">
+        <summary class="title-3">Read the full abstract</summary>
+        <div class="abstract-body">
+          <p class="body-3">Effective long-context training requires documents with meaningful long-range dependencies, not merely long documents. Existing model-based selectors broadly follow two approaches: prediction-based contrast and attention-based measurement. Prediction-based selectors can measure the contribution of distant context but are costly to apply across a corpus, while attention-based selectors are more efficient yet often aggregate over heads without identifying those responsive to useful distant evidence.</p>
+          <p class="body-3">We propose SNAS (Semantic-Needle-guided Attention-based data Selection), which uses prediction contrast on a small calibration corpus to identify naturally occurring context-dependent target tokens and localize their distant evidence intervals. SNAS then calibrates model-specific attention heads by their enrichment over these intervals, without synthetic probes or downstream-task labels. For corpus-wide selection, it scores each document in a single forward pass using both distant-attention allocation and retrieved-content signals from the calibrated heads.</p>
+          <p class="body-3">Across two scoring models and three data domains, SNAS matches or numerically exceeds the strongest baseline in overall score across all six settings. With the Llama-3.1-8B scorer, SNAS achieves 1.8× LongFilter's corpus-scoring throughput and uses 44% fewer GPU hours; these measurements cover corpus scoring and exclude the calibration cost.</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <section class="section section-alt" id="method">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow caption-3">Method</p>
+        <h2 class="heading-4">Three stages, one forward pass per document</h2>
+        <p class="title-3 section-lead">Prediction contrast runs once, on a small calibration corpus. Corpus scoring reads only calibrated heads and sampled query rows.</p>
+      </div>
+
+      <figure class="card figure-card figure-wide reveal">
+        <img src="assets/figures/overview.png" width="2000" height="1125" alt="The SNAS pipeline: head calibration on semantic needles, document scoring with one forward pass, and document ranking and selection." loading="lazy">
+        <figcaption class="caption-2">Figure 1. SNAS calibrates heads on semantic needles, reads two signals from each document in one forward pass, and ranks documents by their fused score.</figcaption>
+      </figure>
+
+      <ol class="steps">
+        <li class="card step reveal">
+          <p class="step-num caption-3">01</p>
+          <h3 class="title-1">Mine semantic needles</h3>
+          <p class="body-6">A token whose likelihood rises sharply when distant context becomes visible is a target. The distance interval that supplies its evidence is recorded with it as a semantic needle. Needles are natural text spans, not synthetic copy probes.</p>
+        </li>
+        <li class="card step reveal">
+          <p class="step-num caption-3">02</p>
+          <h3 class="title-1">Calibrate attention heads</h3>
+          <p class="body-6">Each head is scored by how much its attention on needle evidence intervals exceeds its own background profile, at 32K, 64K and 128K. Intersecting the top heads across tiers gives H<sub>M</sub>: 30 heads for Llama-3.1-8B and 26 for Qwen3-8B-Base.</p>
+        </li>
+        <li class="card step reveal">
+          <p class="step-num caption-3">03</p>
+          <h3 class="title-1">Score and select</h3>
+          <p class="body-6">One forward pass per document reads distant-attention allocation a(d) and retrieved content v(d) at the heads in H<sub>M</sub>. Documents are ranked by rank(a) + rank(v) and taken whole until the token budget is met.</p>
+        </li>
+      </ol>
+
+      <div class="card figure-split reveal">
+        <figure class="figure-split-img">
+          <img src="assets/figures/head_sets.png" width="1422" height="828" alt="Layer by head map of Llama-3.1-8B: 30 calibrated SNAS heads as violet circles and 44 retrieval heads as teal squares, overlapping in 9 heads." loading="lazy">
+        </figure>
+        <div class="figure-split-text">
+          <p class="eyebrow caption-3">The calibrated head set</p>
+          <h3 class="title-1">30 of 1,024 heads, mostly in layers 9 to 16</h3>
+          <p class="body-6">For Llama-3.1-8B, the three-tier intersection keeps 30 heads (violet circles), 27 of them in layers 9 to 16. The 44 synthetic retrieval heads (teal squares) spread more broadly across layers.</p>
+          <p class="body-6">The two sets share 9 heads, a Jaccard overlap of 0.14. Semantic-needle calibration finds a related but distinct set of long-range heads.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="examples">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow caption-3">Examples</p>
+        <h2 class="heading-4">Semantic needles in real documents</h2>
+        <p class="title-3 section-lead">Four of the eleven needles in the paper appendix, from Llama-3.1-8B calibration. In each one the target word appears neither in the evidence band nor near the target. Only the meaning links them.</p>
+      </div>
+
+      <div class="needle-grid">
+        <article class="card needle reveal">
+          <div class="needle-head"><span class="kind kind-para caption-4">Paraphrase</span><span class="caption-5 needle-meta">Common Crawl · d = 36,075</span></div>
+          <p class="needle-label caption-4">Target</p>
+          <p class="needle-text body-6">How could he tell that she might not have friends at no great distance? &hellip; He was not a man of war, but a <b class="tgt">lawyer</b>; and he knew that the reign of law was over.</p>
+          <p class="needle-label caption-4">Distant evidence</p>
+          <p class="needle-text body-6">As for Martin, <mark class="ev">several years of law court practice</mark> had taught him to conceal opinions till they were needed, and he contented himself with eliciting casually that she was a seventh child.</p>
+          <p class="needle-link body-6">Martin is introduced early through his law court practice. Much later the narration names his profession for the first time.</p>
+          <p class="needle-nll caption-5">Target NLL 6.39 at 4K &rarr; 1.27 at full context</p>
+        </article>
+        <article class="card needle reveal">
+          <div class="needle-head"><span class="kind kind-inf caption-4">Inference</span><span class="caption-5 needle-meta">Common Crawl · d = 23,020</span></div>
+          <p class="needle-label caption-4">Target</p>
+          <p class="needle-text body-6">It was a dry summer, and she had now no boy to help her. Charley was off in his <b class="tgt">battleship</b>, cruising somewhere on the Caribbean sea.</p>
+          <p class="needle-label caption-4">Distant evidence</p>
+          <p class="needle-text body-6">I was moody and restless that winter, and tired of the people I saw every day. Charley Harling was already at <mark class="ev">Annapolis</mark>, while I was still sitting in Black Hawk.</p>
+          <p class="needle-link body-6">Annapolis is the U.S. Naval Academy. Linking it to the battleship needs world knowledge.</p>
+          <p class="needle-nll caption-5">Target NLL 4.31 at 4K &rarr; 1.09 at full context</p>
+        </article>
+        <article class="card needle reveal">
+          <div class="needle-head"><span class="kind kind-inf caption-4">Inference</span><span class="caption-5 needle-meta">Books · d = 9,838</span></div>
+          <p class="needle-label caption-4">Target</p>
+          <p class="needle-text body-6">&hellip; the war that defined this country, the war my father had spent his life <b class="tgt">studying</b>.</p>
+          <p class="needle-label caption-4">Distant evidence</p>
+          <p class="needle-text body-6">My father looked up from his newspaper and explained patiently that there was more to our history than what the teachers told, that it was <mark class="ev">the job of the historian</mark> to uncover all of it.</p>
+          <p class="needle-link body-6">The text implies that the father is a historian but never says so. The target relies on that.</p>
+          <p class="needle-nll caption-5">Target NLL 4.17 at 4K &rarr; 0.40 at full context</p>
+        </article>
+        <article class="card needle reveal">
+          <div class="needle-head"><span class="kind kind-form caption-4">Word-form change</span><span class="caption-5 needle-meta">Books · d = 10,837</span></div>
+          <p class="needle-label caption-4">Target</p>
+          <p class="needle-text body-6">Social media platforms can &ldquo;<b class="tgt">demetricate</b>,&rdquo; removing the numerical feedback that makes them vehicles for damaging social comparison.</p>
+          <p class="needle-label caption-4">Distant evidence</p>
+          <p class="needle-text body-6">These numbers, or metrics, measure and present our social value and activity &hellip; Facebook <mark class="ev">Demetricator</mark> is a web browser add-on that hides these metrics.</p>
+          <p class="needle-link body-6">The name of a tool returns as a verb for the same idea.</p>
+          <p class="needle-nll caption-5">Target NLL 6.32 at 4K &rarr; 0.80 at full context</p>
+        </article>
+      </div>
+
+      <figure id="semantic-needles" class="card figure-card figure-narrow reveal">
+        <img src="assets/figures/needles.png" width="2480" height="1700" alt="Eleven Llama-3.1-8B calibration examples pair evidence locations with prediction loss curves. For “warning”, extending context from 8K to 16K lowers the target NLL by 4.92 nats." loading="lazy">
+        <figcaption class="caption-2">Start at the red star (target token) and move left toward the document start (vertical bar). The teal band shows the context added when prediction loss dropped most, highlighted in red on the right. The diamond marks the evidence token.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="section section-alt" id="results">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow caption-3">Results</p>
+        <h2 class="heading-4">Better selection at lower scoring cost</h2>
+        <p class="title-3 section-lead">Two scoring models, three domains, the same token budget. The downstream model is fixed in every comparison.</p>
+      </div>
+
+      <div class="table-grid">
+        <div class="card table-card reveal">
+          <h3 class="title-2">Main results, Llama-3.1-8B scorer</h3>
+          <p class="caption-2 table-note">Average over Common Crawl, arXiv and Books. Means over three runs. Best per column in bold, second best underlined.</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th scope="col">Method</th><th scope="col">HELMET*</th><th scope="col">LB v2</th><th scope="col">RULER</th><th scope="col">MRCR-v2</th><th scope="col">Ovr.</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>LongFilter</td><td><u>64.95</u></td><td>26.13</td><td><u>74.90</u></td><td><u>15.83</u></td><td><u>45.45</u></td></tr>
+                <tr><td>LongAttn</td><td>58.77</td><td>24.80</td><td>74.19</td><td>11.92</td><td>42.42</td></tr>
+                <tr><td>LADM</td><td>63.16</td><td><u>26.17</u></td><td>74.45</td><td>14.91</td><td>44.67</td></tr>
+                <tr class="is-ours"><td>SNAS</td><td><strong>64.97</strong></td><td><strong>27.08</strong></td><td><strong>75.15</strong></td><td><strong>16.04</strong></td><td><strong>45.81</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="caption-2">By domain, SNAS reaches 46.57 on Common Crawl, 43.77 on arXiv and 47.08 on Books.</p>
+        </div>
+
+        <div class="card table-card reveal">
+          <h3 class="title-2">Main results, Qwen3-8B-Base scorer</h3>
+          <p class="caption-2 table-note">Same pools and budgets, with Qwen3-8B-Base as the scoring model. Best per column in bold, second best underlined.</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th scope="col">Method</th><th scope="col">HELMET*</th><th scope="col">LB v2</th><th scope="col">RULER</th><th scope="col">MRCR-v2</th><th scope="col">Ovr.</th></tr>
+              </thead>
+              <tbody>
+                <tr><td>LongFilter</td><td><strong>65.01</strong></td><td><strong>27.03</strong></td><td>73.79</td><td><strong>14.95</strong></td><td><u>45.20</u></td></tr>
+                <tr><td>LongAttn</td><td>62.56</td><td>26.33</td><td><u>74.86</u></td><td>13.21</td><td>44.24</td></tr>
+                <tr><td>LADM</td><td>61.53</td><td>24.40</td><td>74.06</td><td>13.19</td><td>43.30</td></tr>
+                <tr class="is-ours"><td>SNAS</td><td><u>64.89</u></td><td><u>26.83</u></td><td><strong>75.46</strong></td><td><u>14.74</u></td><td><strong>45.48</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="caption-2">By domain, SNAS reaches 45.96 on Common Crawl, 43.68 on arXiv and 46.81 on Books.</p>
+        </div>
+      </div>
+
+      <div class="card table-card reveal">
+        <h3 class="title-2">Scoring cost on Common Crawl</h3>
+        <p class="caption-2 table-note">Ovr. is the three-domain mean. SNAS calibration is a single cost shared by all domains.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th scope="col">Method</th><th scope="col">Ovr.</th><th scope="col">doc/s</th><th scope="col">GPU hours</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>LongFilter</td><td>45.45</td><td>0.125</td><td>348.10</td></tr>
+              <tr><td>LongAttn</td><td>42.42</td><td>0.484</td><td>90.10</td></tr>
+              <tr><td>LADM</td><td>44.67</td><td>0.064</td><td>678.60</td></tr>
+              <tr class="is-ours"><td>SNAS</td><td><strong>45.81</strong></td><td>0.225</td><td>194.20</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="caption-2">Head calibration adds 49.0 GPU hours once per model: 7.4 at 32K, 17.4 at 64K and 24.2 at 128K. Scoring cost is recovered after about 50K documents, roughly 3.2B tokens.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="quickstart">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow caption-3">Quick start</p>
+        <h2 class="heading-4">Score a corpus with calibrated heads</h2>
+        <p class="title-3 section-lead">The repository ships the three head sets used in the paper, so scoring needs no calibration run. Full instructions are in the repository README.</p>
+      </div>
+
+      <div class="code-grid">
+        <div class="card code-card reveal">
+          <div class="code-head">
+            <p class="title-4">Install</p>
+            <button class="copy-btn caption-3" type="button" data-copy="#code-install">Copy</button>
+          </div>
+          <pre id="code-install"><code>git clone https://github.com/ernie-research/SNAS
+cd SNAS
+pip install -r requirements.txt</code></pre>
+        </div>
+        <div class="card code-card reveal">
+          <div class="code-head">
+            <p class="title-4">Score and select a pool</p>
+            <button class="copy-btn caption-3" type="button" data-copy="#code-score">Copy</button>
+          </div>
+          <pre id="code-score"><code>MODEL=/path/to/Llama-3.1-8B \
+HEADS=heads/llama3.1-8b.json \
+POOL=/path/to/candidates \
+OUT=out/cc_llama BUDGET=1.6e9 NGPU=8 \
+bash scripts/score_and_select.sh</code></pre>
+        </div>
+      </div>
+
+      <div class="card table-card reveal">
+        <h3 class="title-2">Calibrated head sets</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Scoring model</th><th scope="col">Heads</th><th scope="col">File</th></tr></thead>
+            <tbody>
+              <tr><td>Llama-3.1-8B</td><td>30</td><td><code>heads/llama3.1-8b.json</code></td></tr>
+              <tr><td>Qwen3-8B-Base</td><td>26</td><td><code>heads/qwen3-8b-base.json</code></td></tr>
+              <tr><td>Qwen3.5-9B-Base</td><td>46</td><td><code>heads/qwen3.5-9b-base.json</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="caption-2">The Qwen3.5 head set covers full-attention layers only. Calibration for a new model takes one command and about 49 GPU hours on 8 H800 GPUs for Llama-3.1-8B.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-alt" id="citation">
+    <div class="container">
+      <div class="section-head reveal">
+        <p class="eyebrow caption-3">Citation</p>
+        <h2 class="heading-4">Cite SNAS</h2>
+      </div>
+      <div class="card code-card reveal">
+        <div class="code-head">
+          <p class="title-4">BibTeX</p>
+          <button class="copy-btn caption-3" type="button" data-copy="#code-bibtex">Copy</button>
+        </div>
+        <pre id="code-bibtex"><code>@misc{feng2026calibratinglongrangeattentionsemantic,
+      title={Calibrating Long-Range Attention with Semantic Needles for Long-Context Pretraining Data Selection},
+      author={Junhao Feng and Pengtao Ma and Suyu Zhang and Jinlin Yu and Yakun Hu and Wanru Zhang and Runlong Li and Yi Liu and Weichong Yin and Dianhai Yu},
+      year={2026},
+      eprint={2612.45860},
+      archivePrefix={arXiv},
+      primaryClass={cs.CL},
+      url={https://arxiv.org/abs/2612.45860},
+}</code></pre>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="container footer-inner">
+    <div>
+      <p class="body-5">SNAS · ERNIE Team, Baidu Inc.</p>
+      <p class="caption-5">Code and head sets are released under Apache 2.0. Figures from the ICLR 2027 paper.</p>
+    </div>
+    <div class="footer-links">
+      <a class="caption-1" href="https://github.com/ernie-research/SNAS">GitHub</a>
+      <a class="caption-1" href="https://github.com/ernie-research">ERNIE Research</a>
+      <a class="caption-1" href="#top">Back to top</a>
+    </div>
+  </div>
+</footer>
+
+<script src="assets/js/main.js" defer></script>
+</body>
+</html>
